@@ -208,7 +208,7 @@ Hostile jobs exist only on the local test chain. There, a job that failed in its
 
 **[Last Orders](gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1/lastorders.gno)**: an auction that has to end on time. The highest bidder buys the last round of the night and gets a toast on the wall. Each round posts its own one-shot job and funds it, in the same call, from the fee the seller attached. Running the job at closing time moves the winning bid to the seller. Afterwards the seller cancels the finished job to get the storage deposit back.
 
-A third consumer is a separate project: [Admit One](https://github.com/sontrh/admit-one) posts one job per event, which settles the event at its closing time (jobs 8 to 11 on Onyx).
+A third consumer is a separate project: [Admit One](https://github.com/sontrh/admit-one) posts one job per event, which settles the event at its closing time (jobs 8 to 13 on Onyx).
 
 **Trying Last Orders on Onyx.** Opening a round takes more than the 0.05 GNOT the page mentions: the round and its job are new state, and their storage deposit, about 0.9 GNOT, is locked from the seller. `Reclaim` returns about 0.8 of it once the round is settled; no page links to it, so call it yourself:
 
