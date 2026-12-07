@@ -18,7 +18,7 @@ An entry for the [Gnome Tavern hackathon](https://dorahacks.io/hackathon/gnome-t
 |---|---|
 | Registry realm | `gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2` |
 | Network | Onyx testnet (`onyx-1`) |
-| Status | Live on Onyx: the registry and Last Orders since 2026-11-24, the taproom since 2026-11-27. See [Deployment](#deployment-on-onyx). |
+| Status | Live on Onyx: the registry and Last Orders since 2026-11-24, the taproom since 2026-11-27. See [Deployment](#deployment-on-onyx). Since 2026-12-07 the author's bot makes a pass every 30 minutes, so the taproom's job is usually due: [run it yourself](#run-jobs-and-get-paid) and be paid. |
 | Live pages | [Registry dashboard](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2) · [Taproom](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/taproom/v3) · [Last Orders](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1) |
 | Demo video | [youtu.be/wRI9C4O5Lt8](https://youtu.be/wRI9C4O5Lt8) (3:26, English captions) |
 
@@ -117,7 +117,7 @@ Then fund it: a user calls `Fund` with coins attached, or your realm sends coins
 
 ## Run jobs and get paid
 
-By hand, from the job's page on the dashboard, or:
+By hand, with gnokey. On Onyx the taproom's job is number 7:
 
 ```sh
 gnokey maketx call -pkgpath gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2 \
@@ -125,6 +125,11 @@ gnokey maketx call -pkgpath gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/
   -gas-fee 20000ugnot -gas-wanted 20000000 \
   -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <your key>
 ```
+
+That run costs a fee of 0.02 GNOT and pays 0.05. A job's page on the dashboard also links to gnoweb's
+form for `Exec`, but **the command gnoweb prints there asks for a fee of 1 GNOT** (`-gas-fee 1000000ugnot`)
+and sets no deposit limit: the chain charges the fee asked for, not the gas used, so that command
+loses 0.95 GNOT. Use the fee and the `-max-deposit` above.
 
 Or let the bot do it:
 
@@ -153,7 +158,7 @@ What it remembers between passes:
 | failed in its real block, or paid less than simulated | books the loss, rests it 10 minutes, doubling; on the third loss leaves it for good |
 | losses reach `-max-loss` (100,000 ugnot) | the bot stops broadcasting |
 
-`-dry-run` reports without sending. `-once` makes one pass, for cron. The password comes from `-password-file` or `LAMPLIGHTER_PASSWORD`, never from a flag.
+`-dry-run` reports without sending. `-once` makes one pass, for cron. The bot keeps this memory in the process; with `-state <file>` it also keeps it in a file, so that a bot started again and again by cron still rests and leaves jobs, and still stops at `-max-loss` (delete the file to start afresh). The password comes from `-password-file` or `LAMPLIGHTER_PASSWORD`, never from a flag.
 
 Lines from the bot's log during one `make smoke` run on a local chain (several passes; the registry path is shortened here):
 
@@ -202,6 +207,19 @@ Hostile jobs exist only on the local test chain. There, a job that failed in its
 **[Taproom](gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/taproom/v3/taproom.gno)**: the smallest possible consumer. The brew on tap changes every five minutes; one repeating job, posted when its keeper opens the taproom. The keeper can close it, which cancels the job and returns the unspent oil.
 
 **[Last Orders](gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1/lastorders.gno)**: an auction that has to end on time. The highest bidder buys the last round of the night and gets a toast on the wall. Each round posts its own one-shot job and funds it, in the same call, from the fee the seller attached. Running the job at closing time moves the winning bid to the seller. Afterwards the seller cancels the finished job to get the storage deposit back.
+
+A third consumer is a separate project: [Admit One](https://github.com/sontrh/admit-one) posts one job per event, which settles the event at its closing time (jobs 8 to 11 on Onyx).
+
+**Trying Last Orders on Onyx.** Opening a round takes more than the 0.05 GNOT the page mentions: the round and its job are new state, and their storage deposit, about 0.9 GNOT, is locked from the seller. `Reclaim` returns about 0.8 of it once the round is settled; no page links to it, so call it yourself:
+
+```sh
+LO=gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1
+ONYX="-gas-fee 20000ugnot -gas-wanted 20000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443"
+gnokey maketx call -pkgpath $LO -func Open -args "A round for the judges" -args 600 -send 50000ugnot $ONYX <seller>   # ten minutes
+gnokey maketx call -pkgpath $LO -func Bid -args <round> -args "To the lamplighters!" -send 100000ugnot $ONYX <bidder>
+# after closing time anyone settles it by running its job (Exec, as above); then:
+gnokey maketx call -pkgpath $LO -func Reclaim -args <round> $ONYX <seller>
+```
 
 What the pages look like on Onyx, as rendered on 2026-11-27 after the rehearsal described under [Tests](#tests):
 
@@ -275,14 +293,14 @@ The tools are pinned to the chain's version on purpose: a `gnokey` from before v
 ## Tests
 
 - **Realms** (`make test`): 30 tests. The eleven registry tests about funding, running, cancelling and the due index each end by checking two invariants: the coins the realm holds cover what its jobs are owed, and every job is filed in the queue index under the one key that matches its state.
-- **Bot** (`make test`): 16 tests of the decision, the fee and gas arithmetic, the parsing of what the chain sends back, and the loss ledger.
+- **Bot** (`make test`): 18 tests of the decision, the fee and gas arithmetic, the parsing of what the chain sends back, and the loss ledger, including its `-state` file.
 - **End to end** (`make smoke`): 62 checks with real transactions on a local chain:
   - the registry and the taproom: funding, running, and everything that must be refused, including a `maketx run` script trying to register;
   - the bot as a first-time executor: dry run, skipping what does not pay, a real run, and its estimate against its real balance;
   - the auction: open, bid, refund of the outbid bidder, the bot settling the round, the seller paid, the seller reclaiming the deposit;
   - the bot against [hostile jobs](scripts/testdata/hostile/hostile.gno): one that grows its state at the runner's expense, and one that passes simulation and fails in its block.
 
-- **On Onyx**: rehearsed on 2026-11-27 with four separate accounts (a seller, two patrons, and the bot's key, which also keeps the taproom): 56 checks passed, none failed.
+- **On Onyx**: rehearsed on 2026-11-27 with four separate accounts (a seller, two patrons, and the bot's key, which also keeps the taproom): 56 checks passed, none failed. The script that drove it also took the screenshots for the video and is not in this repository; its transactions are on chain, in the registry's events of 2026-11-27 (02:20 to 02:40 UTC, around block 1440600).
   - Last Orders: two rounds at once; the outbid patron refunded in the same transaction; one round settled by the bot, the other by a patron by hand; the seller receiving the winning bid and reclaiming both deposits.
   - The taproom: its keeper opening it; a patron adding oil; the job run by hand and then by the bot at the next slot, five minutes later; the keeper's `Close` (simulated, since closing is for good).
   - 21 refusals checked by simulation, which costs nothing. Among them: running a job early, twice or after it was cancelled, a stranger opening or closing the taproom, a person cancelling a realm's job or reclaiming the seller's deposit, a bid below the 5% raise or after closing, and wrong fees or round settings.
@@ -297,6 +315,7 @@ Three properties of the Gno test runtime shape how the unit tests are written: a
 - **No liveness guarantee.** See the trust model.
 - **The reward is fixed per run.** It does not follow the gas price. A job whose reward falls below the cost of running it waits until somebody runs it at a loss or its owner cancels it and posts it again.
 - **Racing executors lose their fee.**
+- **The bot's ban is per job**, so a realm that keeps posting new failing jobs is not banned as a whole, and each one can cost the bot a fee before `-max-loss` stops it.
 - **A callback that always fails blocks its own job**, which keeps its oil until the owner cancels it.
 - **Funders cannot withdraw.** Oil is the job's, and only the owner cancels.
 - **A job is a few kilobytes of state**, most of it two AVL tree nodes. Posting one locks that deposit until it is cancelled.

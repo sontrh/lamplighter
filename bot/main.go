@@ -39,6 +39,7 @@ type config struct {
 	home         string
 	key          string
 	passwordFile string
+	state        string
 	interval     time.Duration
 	timeout      time.Duration
 	once         bool
@@ -56,6 +57,7 @@ func main() {
 	flag.StringVar(&cfg.home, "home", "", "gnokey home directory holding the key (required)")
 	flag.StringVar(&cfg.key, "key", "", "name of the key to sign with (required)")
 	flag.StringVar(&cfg.passwordFile, "password-file", "", "file holding only the key's password; otherwise LAMPLIGHTER_PASSWORD is used")
+	flag.StringVar(&cfg.state, "state", "", "file to keep the bot's memory in between runs: jobs it is resting or has left for good, and its losses; give it with -once")
 	flag.DurationVar(&cfg.interval, "interval", 15*time.Second, "time between passes")
 	flag.DurationVar(&cfg.timeout, "timeout", 20*time.Second, "time allowed for one request to the endpoint")
 	flag.BoolVar(&cfg.once, "once", false, "make one pass and exit; the exit status is 1 if the pass could not be made")
@@ -153,6 +155,15 @@ func run(ctx context.Context, cfg config) error {
 		addr:   info.GetAddress(),
 		ledger: newLedger(time.Now),
 	}
+	if cfg.state != "" {
+		if err := b.ledger.load(cfg.state); err != nil {
+			return fmt.Errorf("-state %s: %w", cfg.state, err)
+		}
+		if b.ledger.lost >= cfg.maxLoss {
+			b.halted = true
+			log.Printf("losses in %s have reached %d ugnot (-max-loss %d): no transactions will be sent", cfg.state, b.ledger.lost, cfg.maxLoss)
+		}
+	}
 
 	mode := "live"
 	if cfg.dryRun {
@@ -162,6 +173,11 @@ func run(ctx context.Context, cfg config) error {
 
 	for {
 		err := b.pass(ctx)
+		if cfg.state != "" {
+			if serr := b.ledger.save(cfg.state); serr != nil {
+				log.Printf("-state %s was not saved: %v", cfg.state, serr)
+			}
+		}
 		if cfg.once {
 			return err
 		}

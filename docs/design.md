@@ -12,6 +12,7 @@ A staked keeper network with penalties, a token of its own, and cron expressions
 - **Reentrancy.** While a callback runs, `Exec` and `Credit` are refused. `Cancel` is allowed only for the running job itself: a job may cancel itself from its callback, and that run is still paid.
 - **Due index.** `DueJobs` reads a separate index ordered by due time, so a query costs in proportion to the jobs it returns, not to the number of jobs. A job stays in the index for its whole life under one of two keys of the same length, due or parked. That is also why funding and running a job barely change the size of the state.
 - **Oil.** Only ugnot is accepted; any other coin would be stranded. `Credit` takes an explicit amount, so coins somebody else left at the registry's address cannot change what a call credits.
+- **Who may pay.** `Fund` (and `Open` and `Bid` in Last Orders) takes coins only from a direct call by a user. The check is `runtime.AssertOriginCall`, which also refuses a `maketx run` script; `cur.Previous().IsUserCall()` is the other way to write it. Coins attached to any other call (`Exec`, `Register`, `Cancel`, `Credit`) are not credited to anyone: they stay at the registry's address as unaccounted coins, and whoever calls `Credit` next can add them to a job. Do not attach coins to those calls.
 - **Names.** Up to 80 bytes, no control characters, and not only invisible ones: bidi and zero-width characters are stripped before that check.
 - **Dashboard.** Jobs are listed 20 to a page.
 

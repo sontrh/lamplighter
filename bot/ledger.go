@@ -1,6 +1,11 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -11,7 +16,8 @@ const (
 	skipMax   = time.Hour
 
 	// A job that cost money is left alone for lossFirst, then twice as long
-	// each time. After maxLosses it is not touched again until restart.
+	// each time. After maxLosses it is not touched again: until restart, or
+	// for as long as the -state file is kept.
 	lossFirst = 10 * time.Minute
 	maxLosses = 3
 
@@ -104,4 +110,72 @@ func (l *ledger) prune() {
 	if len(l.records) >= maxRecords {
 		l.records = map[string]*record{}
 	}
+}
+
+// state is the ledger as the -state file keeps it between runs, so that a bot
+// started again and again by cron (-once) still rests and bans jobs, and
+// still stops at its loss budget.
+type state struct {
+	Lost    int64                  `json:"lost"`
+	Records map[string]stateRecord `json:"records"`
+}
+
+type stateRecord struct {
+	Skips  int       `json:"skips,omitempty"`
+	Losses int       `json:"losses,omitempty"`
+	Until  time.Time `json:"until"`
+	Banned bool      `json:"banned,omitempty"`
+}
+
+// load fills the ledger from path. A file that does not exist yet is an empty
+// ledger; one that cannot be read or parsed is an error, because guessing
+// would forget the losses it holds.
+func (l *ledger) load(path string) error {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var st state
+	if err := json.Unmarshal(data, &st); err != nil {
+		return err
+	}
+	l.lost = st.Lost
+	l.records = make(map[string]*record, len(st.Records))
+	for id, r := range st.Records {
+		l.records[id] = &record{skips: r.Skips, losses: r.Losses, until: r.Until, banned: r.Banned}
+	}
+	return nil
+}
+
+// save writes the ledger to path, leaving out the records that no longer hold
+// a job back. It replaces the file in one step, so a run that is killed
+// half-way leaves the old state, not a broken one.
+func (l *ledger) save(path string) error {
+	now := l.now()
+	st := state{Lost: l.lost, Records: map[string]stateRecord{}}
+	for id, r := range l.records {
+		if r.banned || r.losses > 0 || now.Before(r.until) {
+			st.Records[id] = stateRecord{Skips: r.skips, Losses: r.losses, Until: r.until, Banned: r.banned}
+		}
+	}
+	data, err := json.MarshalIndent(st, "", " ")
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
