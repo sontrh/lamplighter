@@ -17,9 +17,10 @@ An entry for the [Gnome Tavern hackathon](https://dorahacks.io/hackathon/gnome-t
 | | |
 |---|---|
 | Registry realm | `gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2` |
-| Network | Onyx testnet (`onyx-1`) |
-| Status | Live on Onyx: the registry and Last Orders since 2026-11-24, the taproom since 2026-11-27. See [Deployment](#deployment-on-onyx). Since 2026-12-07 the author's bot makes a pass every 30 minutes, so the taproom's job is usually due: [run it yourself](#run-jobs-and-get-paid) and be paid. |
-| Live pages | [Registry dashboard](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2) · [Taproom](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/taproom/v3) · [Last Orders](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1) |
+| Network | gno.land mainnet (`gnoland-1`) and Onyx testnet (`onyx-1`) |
+| Status | Live on mainnet since 2026-12-15, and on Onyx since 2026-11-24 (the taproom since 2026-11-27). See [Deployment](#deployment). On both, the author's bot makes a pass every 30 minutes, so the taproom's job is usually due: [run it yourself](#run-jobs-and-get-paid) and be paid. |
+| Live pages, mainnet | [Registry dashboard](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2) · [Taproom](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/taproom/v3) · [Last Orders](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1) |
+| Live pages, Onyx | [Registry dashboard](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2) · [Taproom](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/taproom/v3) · [Last Orders](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1) |
 | Demo video | [youtu.be/wRI9C4O5Lt8](https://youtu.be/wRI9C4O5Lt8) (3:26, English captions) |
 
 ## Contents
@@ -35,7 +36,7 @@ An entry for the [Gnome Tavern hackathon](https://dorahacks.io/hackathon/gnome-t
 - [Tests](#tests)
 - [Limits](#limits)
 - [Prior art](#prior-art)
-- [Deployment on Onyx](#deployment-on-onyx)
+- [Deployment](#deployment)
 - [Layout](#layout)
 - [License](#license)
 
@@ -117,7 +118,7 @@ Then fund it: a user calls `Fund` with coins attached, or your realm sends coins
 
 ## Run jobs and get paid
 
-By hand, with gnokey. On Onyx the taproom's job is number 7:
+By hand, with gnokey. On Onyx the taproom's job is number 7; on mainnet it is number 1, with `-chainid gnoland-1 -remote https://rpc.gno.land:443`:
 
 ```sh
 gnokey maketx call -pkgpath gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2 \
@@ -139,6 +140,8 @@ LAMPLIGHTER_PASSWORD=... .tools/bin/lamplighter-bot \
   -registry gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2 \
   -home ~/.config/gno -key <your key>
 ```
+
+It runs on Onyx by default; for mainnet add `-remote https://rpc.gno.land:443 -chain-id gnoland-1`.
 
 Each pass (every 15 seconds by default) the bot:
 
@@ -280,7 +283,7 @@ Open a round (you put up 0.05 GNOT for the lamplighter)
 Needs git, make and Go 1.25.9 or newer.
 
 ```sh
-make tools   # builds gno, gnokey and gnodev at v1.8.0-rc.1, the version Onyx runs, into .tools/
+make tools   # builds gno, gnokey and gnodev at v1.8.0-rc.1, the version Onyx ran during development, into .tools/
 make test    # unit tests of the three realms and of the bot
 make smoke   # the whole thing on a throwaway local chain, with real transactions (three to six minutes)
 make dev     # a local chain with gnoweb at http://127.0.0.1:8899
@@ -328,9 +331,27 @@ Three properties of the Gno test runtime shape how the unit tests are written: a
 - [`p/moul/x/daily/cron`](https://github.com/moul/gno-contracts/tree/main/p/moul/x/daily/cron): when a schedule next fires. Lamplighter is who fires it. The two would combine well.
 - Chainlink Automation, Gelato and CronCat do this job on other chains. What is particular here is how little it takes on gno.land: a stored function value already carries exactly its declaring realm's authority, so there is no forwarder, no proxy, and no calldata.
 
-## Deployment on Onyx
+## Deployment
 
-Published from `g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx`. Onyx stores new code inert until its package approver enables it ([package status page](https://gpas.onyx.testnets.gno.land)).
+Published from `g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx` on both networks. The address is a namespace, not a registered name.
+
+### gno.land mainnet
+
+The same code as on Onyx. Mainnet also stores new code inert until its package approver enables it ([package status page](https://gpas.gno.land)).
+
+| Package | Submitted in block | Live |
+|---|---|---|
+| [`.../lamplighter/registry/v2`](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2) | 2232078 | 2026-12-15 |
+| [`.../lamplighter/lastorders/v1`](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1) | 2241892 | 2026-12-15 |
+| [`.../lamplighter/taproom/v3`](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/taproom/v3) | 2241882 | 2026-12-15 |
+
+Staged on 2026-12-15 for the judging days: the taproom open with 12 GNOT of oil (job 1), a Last Orders round with one bid (job 2), and the author's bot making a pass every 30 minutes until 2026-12-23. [Admit One](https://github.com/sontrh/admit-one)'s events post jobs 3 and 4.
+
+`.../lamplighter/lastorders/v2` is on mainnet too, and unused: v1 with one parameter renamed from `max` to `limit`. It was submitted in case v1 was not enabled before mainnet's upgrade to gno v1.9.0, which refuses to enable code that rebinds a builtin name. v1 was enabled in time.
+
+### Onyx testnet
+
+Onyx stores new code inert until its package approver enables it ([package status page](https://gpas.onyx.testnets.gno.land)).
 
 | Package | Submitted in block | Live |
 |---|---|---|
@@ -338,7 +359,7 @@ Published from `g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx`. Onyx stores new code 
 | [`.../lamplighter/lastorders/v1`](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1) | 1366166 | 2026-11-24 |
 | [`.../lamplighter/taproom/v3`](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/taproom/v3) | 1391865 | 2026-11-27 (block 1439465) |
 
-[`scripts/deploy-onyx.sh`](scripts/deploy-onyx.sh) is what published them, and republishes after a testnet reset. The address is a namespace, not a registered name.
+[`scripts/deploy-onyx.sh`](scripts/deploy-onyx.sh) is what published them, and republishes after a testnet reset.
 
 Earlier submissions under the same address are superseded and unused. A submitted package cannot be withdrawn: `.../lamplighter/registry`, `.../lamplighter/taproom`, `.../lamplighter/registry/v1`, `.../lamplighter/taproom/v1`, and `.../lamplighter/taproom/v2`, which its keeper has closed.
 
