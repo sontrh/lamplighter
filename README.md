@@ -347,7 +347,7 @@ The same code as on Onyx. Mainnet also stores new code inert until its package a
 | [`.../lamplighter/lastorders/v1`](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1) | 2241892 | 2026-12-15 |
 | [`.../lamplighter/taproom/v3`](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/taproom/v3) | 2241882 | 2026-12-15 |
 
-Staged on 2026-12-15 for the judging days: the taproom open with 12 GNOT of oil (job 1), a Last Orders round with one bid (job 2), and the author's bot making a pass every 30 minutes until 2026-12-23. [Admit One](https://github.com/sontrh/admit-one)'s events post jobs 3 and 4. Job 5 was posted by another team's realm, [Kini](#the-two-example-realms)'s.
+Staged on 2026-12-15 for the judging days: the taproom open with 12 GNOT of oil (job 1), a Last Orders round with one bid (job 2), and the author's bot making a pass every 30 minutes. The bot keeps running after the hackathon. [Admit One](https://github.com/sontrh/admit-one)'s events post jobs 3 and 4. Job 5 was posted by another team's realm, [Kini](#the-two-example-realms)'s.
 
 `.../lamplighter/lastorders/v2` is on mainnet too, and unused: v1 with one parameter renamed from `max` to `limit`. It was submitted in case v1 was not enabled before mainnet's upgrade to gno v1.9.0, which refuses to enable code that rebinds a builtin name. v1 was enabled in time.
 
