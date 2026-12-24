@@ -46,11 +46,12 @@ type config struct {
 	dryRun       bool
 	maxJobs      int
 	maxLoss      int64
+	grace        graces
 	lim          limits
 }
 
 func main() {
-	var cfg config
+	cfg := config{grace: graces{}}
 	flag.StringVar(&cfg.remote, "remote", "https://rpc.onyx.testnets.gno.land:443", "RPC endpoint of the chain")
 	flag.StringVar(&cfg.chainID, "chain-id", "onyx-1", "chain id to sign for; must be the one the endpoint serves")
 	flag.StringVar(&cfg.registry, "registry", "", "package path of the Lamplighter registry (required)")
@@ -64,6 +65,7 @@ func main() {
 	flag.BoolVar(&cfg.dryRun, "dry-run", false, "simulate and report, never broadcast")
 	flag.IntVar(&cfg.maxJobs, "max-jobs", 20, "most jobs to simulate in one pass")
 	flag.Int64Var(&cfg.maxLoss, "max-loss", 100000, "ugnot of losses after which the bot stops broadcasting")
+	flag.Var(cfg.grace, "grace", "`id=duration`: leave this job to other executors for that long after it falls due, as in 7=3h; repeat it for more jobs")
 	flag.Int64Var(&cfg.lim.minProfit, "min-profit", 1000, "smallest worst-case net gain, in ugnot, worth running a job for")
 	flag.Int64Var(&cfg.lim.maxDeposit, "max-deposit", 50000, "most ugnot a single run may lock as storage deposit")
 	flag.Int64Var(&cfg.lim.depositSlack, "deposit-slack", 2000, "ugnot of storage deposit a run may lock beyond what its simulation did")
@@ -245,13 +247,14 @@ func (b *bot) pass(ctx context.Context) error {
 }
 
 // candidates pages through the due jobs and returns up to -max-jobs of them
-// that are worth simulating. Jobs that are resting, and jobs whose reward
-// could not cover -min-profit even with a free transaction, are passed over
-// without costing a request each, so that a flood of worthless jobs cannot
+// that are worth simulating. Jobs that are resting, jobs still in their -grace,
+// and jobs whose reward could not cover -min-profit even with a free
+// transaction, are passed over without costing a request each, so that a flood of worthless jobs cannot
 // crowd out a real one.
 func (b *bot) candidates() ([]dueJob, error) {
 	const pageSize, maxPages = 100, 10
 
+	now := time.Now()
 	var picked []dueJob
 	afterDue, afterID := int64(0), "0"
 	for page := 0; page < maxPages && len(picked) < b.cfg.maxJobs; page++ {
@@ -265,7 +268,7 @@ func (b *bot) candidates() ([]dueJob, error) {
 			return nil, err
 		}
 		for _, j := range due {
-			if j.reward <= b.cfg.lim.minProfit || b.ledger.resting(j.id) {
+			if j.reward <= b.cfg.lim.minProfit || b.ledger.resting(j.id) || b.cfg.grace.covers(j, now) {
 				continue
 			}
 			if picked = append(picked, j); len(picked) == b.cfg.maxJobs {

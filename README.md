@@ -18,7 +18,7 @@ An entry for the [Gnome Tavern hackathon](https://dorahacks.io/hackathon/gnome-t
 |---|---|
 | Registry realm | `gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2` |
 | Network | gno.land mainnet (`gnoland-1`) and Onyx testnet (`onyx-1`) |
-| Status | Live on mainnet since 2026-12-15, and on Onyx since 2026-11-24 (the taproom since 2026-11-27). See [Deployment](#deployment). On both, the author's bot makes a pass every 30 minutes, so the taproom's job is usually due: [run it yourself](#run-jobs-and-get-paid) and be paid. |
+| Status | Live on mainnet since 2026-12-15, and on Onyx since 2026-11-24 (the taproom since 2026-11-27). See [Deployment](#deployment). On both, the author's bot makes a pass every 30 minutes. On mainnet it leaves the taproom's job to others for the first three hours, so that job is usually due: [run it yourself](#run-jobs-and-get-paid) and be paid. |
 | Live pages, mainnet | [Registry dashboard](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2) · [Taproom](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/taproom/v3) · [Last Orders](https://gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1) |
 | Live pages, Onyx | [Registry dashboard](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2) · [Taproom](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/taproom/v3) · [Last Orders](https://onyx.testnets.gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/lastorders/v1) |
 | Demo video | [youtu.be/wRI9C4O5Lt8](https://youtu.be/wRI9C4O5Lt8) (3:26, English captions) |
@@ -161,7 +161,7 @@ What it remembers between passes:
 | failed in its real block, or paid less than simulated | books the loss, rests it 10 minutes, doubling; on the third loss leaves it for good |
 | losses reach `-max-loss` (100,000 ugnot) | the bot stops broadcasting |
 
-`-dry-run` reports without sending. `-once` makes one pass, for cron. The bot keeps this memory in the process; with `-state <file>` it also keeps it in a file, so that a bot started again and again by cron still rests and leaves jobs, and still stops at `-max-loss` (delete the file to start afresh). The password comes from `-password-file` or `LAMPLIGHTER_PASSWORD`, never from a flag.
+`-dry-run` reports without sending. `-once` makes one pass, for cron. The bot keeps this memory in the process; with `-state <file>` it also keeps it in a file, so that a bot started again and again by cron still rests and leaves jobs, and still stops at `-max-loss` (delete the file to start afresh). `-grace 7=3h` leaves job 7 to other executors for three hours after it falls due; repeat it for more jobs. The password comes from `-password-file` or `LAMPLIGHTER_PASSWORD`, never from a flag.
 
 Lines from the bot's log during one `make smoke` run on a local chain (several passes; the registry path is shortened here):
 
@@ -298,8 +298,8 @@ The tools are pinned to the chain's version on purpose: a `gnokey` from before v
 ## Tests
 
 - **Realms** (`make test`): 30 tests. The eleven registry tests about funding, running, cancelling and the due index each end by checking two invariants: the coins the realm holds cover what its jobs are owed, and every job is filed in the queue index under the one key that matches its state.
-- **Bot** (`make test`): 18 tests of the decision, the fee and gas arithmetic, the parsing of what the chain sends back, and the loss ledger, including its `-state` file.
-- **End to end** (`make smoke`): 62 checks with real transactions on a local chain:
+- **Bot** (`make test`): 19 tests of the decision, the fee and gas arithmetic, the `-grace` flag, the parsing of what the chain sends back, and the loss ledger, including its `-state` file.
+- **End to end** (`make smoke`): 63 checks with real transactions on a local chain:
   - the registry and the taproom: funding, running, and everything that must be refused, including a `maketx run` script trying to register;
   - the bot as a first-time executor: dry run, skipping what does not pay, a real run, and its estimate against its real balance;
   - the auction: open, bid, refund of the outbid bidder, the bot settling the round, the seller paid, the seller reclaiming the deposit;

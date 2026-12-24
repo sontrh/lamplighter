@@ -177,6 +177,41 @@ func TestWithMargin(t *testing.T) {
 	}
 }
 
+func TestGraces(t *testing.T) {
+	g := graces{}
+	for _, in := range []string{"1=3h", "22=90s", "007=1m"} {
+		if err := g.Set(in); err != nil {
+			t.Errorf("Set(%q) = %v", in, err)
+		}
+	}
+	for _, in := range []string{"", "1", "1=", "=3h", "0=3h", "-1=3h", "x=3h", "1=3", "1=0s", "1=-3h", "1=3h,2=3h"} {
+		if err := g.Set(in); err == nil {
+			t.Errorf("Set(%q) was accepted", in)
+		}
+	}
+	if want := (graces{"1": 3 * time.Hour, "22": 90 * time.Second, "7": time.Minute}); !reflect.DeepEqual(g, want) {
+		t.Fatalf("graces = %v, want %v", g, want)
+	}
+
+	const due = 1700000000
+	for _, c := range []struct {
+		id    string
+		after int64
+		want  bool
+	}{
+		{"1", 0, true},
+		{"1", 3*3600 - 1, true},
+		{"1", 3 * 3600, false},
+		{"22", 89, true},
+		{"22", 90, false},
+		{"5", 0, false}, // no grace: run as soon as it is due
+	} {
+		if got := g.covers(dueJob{id: c.id, due: due}, time.Unix(due+c.after, 0)); got != c.want {
+			t.Errorf("job %s, %d s after it fell due: covered = %v, want %v", c.id, c.after, got, c.want)
+		}
+	}
+}
+
 func TestParseDueJobs(t *testing.T) {
 	ok := []struct {
 		in   string

@@ -1,11 +1,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/gnolang/gno/gnovm/stdlibs/chain"
@@ -156,6 +158,32 @@ type dueJob struct {
 	id     string
 	reward int64
 	due    int64 // unix time the job became due; with id, the cursor for the next page
+}
+
+// graces holds, by job id, how long after falling due a job is left to other
+// executors. It is the value of the -grace flag.
+type graces map[string]time.Duration
+
+func (g graces) String() string { return "" }
+
+// Set reads one "id=duration", such as "7=3h".
+func (g graces) Set(s string) error {
+	id, length, _ := strings.Cut(s, "=")
+	n, err := strconv.ParseUint(id, 10, 64)
+	if err != nil || n == 0 {
+		return errors.New("want a job id and a duration, as in 7=3h")
+	}
+	d, err := time.ParseDuration(length)
+	if err != nil || d <= 0 {
+		return errors.New("want a job id and a duration, as in 7=3h")
+	}
+	g[strconv.FormatUint(n, 10)] = d
+	return nil
+}
+
+// covers reports whether j is still being left to others at now.
+func (g graces) covers(j dueJob, now time.Time) bool {
+	return now.Before(time.Unix(j.due, 0).Add(g[j.id]))
 }
 
 // parseDueJobs reads the registry's DueJobs answer as qeval prints it:
